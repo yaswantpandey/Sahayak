@@ -1,0 +1,7 @@
+.git
+.codex
+.env*
+supabase
+node_modules
+dist
+.generated

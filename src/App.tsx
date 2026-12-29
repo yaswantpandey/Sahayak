@@ -69,7 +69,8 @@ export default function App() {
     setSession(null);
   };
 
-  if (shareToken) {
+  const hosted = import.meta.env.VITE_HOSTED === 'true';
+  if (shareToken && !hosted) {
     return (
       <div className="min-h-screen flex flex-col bg-[#F4F5F7] text-[#0F172A]">
         <EmergencyBar lang={lang} onToggleLang={handleToggleLang} />
@@ -96,10 +97,38 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#F4F5F7] text-[#0F172A]">
       <EmergencyBar lang={lang} onToggleLang={handleToggleLang} />
 
+      {hosted && <p className="bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-950">
+        {lang === 'hi' ? 'अभी केवल प्रोफ़ाइल सेवा उपलब्ध है। इस साइट से सड़क सहायता नहीं भेजी जा सकती।' :
+          'Profile registration only. Live roadside dispatch is unavailable.'}
+      </p>}
       {!session ? (
         <div className="flex-1">
           <AuthScreen lang={lang} onAuthenticated={handleAuthenticated} />
         </div>
+      ) : hosted ? (
+        <main className="mx-auto w-full max-w-xl space-y-4 p-6">
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+            <h1 className="font-display text-xl font-bold">{session.user.name}</h1>
+            <p>{session.user.email} · {session.user.role === 'driver' ? copy.roleDriver : copy.roleMechanic}</p>
+            <form className="space-y-3" onSubmit={async event => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const status = form.querySelector('output')!;
+              try {
+                const profile = await api.updateMe({ name: String(new FormData(form).get('name')) });
+                setSession(prev => prev && ({ ...prev, ...profile }));
+                status.value = lang === 'hi' ? 'सहेजा गया' : 'Profile saved';
+              } catch { status.value = lang === 'hi' ? 'फिर प्रयास करें' : 'Could not save. Please sign in again.'; }
+            }}>
+              <label className="block">{lang === 'hi' ? 'नाम' : 'Display name'}
+                <input className="mt-2 w-full rounded-lg border p-3" required name="name" minLength={2} maxLength={80} defaultValue={session.user.name} />
+              </label>
+              <button className="rounded-lg bg-slate-900 px-5 py-2 text-white">{lang === 'hi' ? 'सहेजें' : 'Save'}</button>
+              <output className="ml-3 text-sm" />
+            </form>
+            <button className="text-sm underline" onClick={handleSignOut}>{lang === 'hi' ? 'लॉग आउट' : 'Sign out'}</button>
+          </section>
+        </main>
       ) : !session.hasRequiredConsents ? (
         <div className="flex-1">
           <ConsentScreen

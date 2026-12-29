@@ -65,7 +65,7 @@ export interface UserAccount {
   id: string;
   phoneE164: string;
   email?: string | null;
-  authProvider?: 'otp' | 'google';
+  authProvider?: 'otp' | 'google' | 'email';
   role: UserRole;
   name: string;
   lang: Language;

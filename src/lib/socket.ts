@@ -5,6 +5,7 @@ let socketInstance: Socket | null = null;
 let connectedToken: string | null = null;
 
 export function getRealtimeSocket(): Socket | null {
+  if (import.meta.env.PROD) return null;
   const token = getAuthToken();
   if (!token) {
     disconnectRealtimeSocket();

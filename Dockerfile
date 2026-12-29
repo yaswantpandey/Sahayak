@@ -1,12 +1,12 @@
-# Multi-stage production Dockerfile for Sahayak (Node 22 Alpine, non-root user)
-FROM node:22-alpine AS builder
+# Multi-stage production Dockerfile for Sahayak (Node 24 Alpine, non-root user)
+FROM node:24-alpine AS builder
 WORKDIR /app
 COPY package.json bun.lock* package-lock.json* ./
-RUN npm ci || npm install --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000

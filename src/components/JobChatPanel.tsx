@@ -40,7 +40,7 @@ export function JobChatPanel({
     let active = true;
     joinJobRoom(jobId);
 
-    void api
+    const refresh = () => api
       .getJobMessages(jobId)
       .then((res) => {
         if (active) setMessages(res.messages);
@@ -48,6 +48,10 @@ export function JobChatPanel({
       .catch(() => {});
 
     const socket = getRealtimeSocket();
+    void refresh();
+    const timer = socket ? undefined : window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine) void refresh();
+    }, 8000);
     const onMessage = (msg: JobChatMessage) => {
       if (msg.jobId !== jobId) return;
       setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
@@ -56,6 +60,7 @@ export function JobChatPanel({
 
     return () => {
       active = false;
+      window.clearInterval(timer);
       socket?.off('chat:message', onMessage);
       leaveJobRoom(jobId);
     };

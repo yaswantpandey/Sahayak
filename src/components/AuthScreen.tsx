@@ -1,3 +1,5 @@
+import { HostedAuth } from './HostedAuth.tsx';
+const hosted = import.meta.env.VITE_HOSTED === 'true';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, KeyRound, Phone, ShieldCheck, Truck, Wrench } from 'lucide-react';
 import { api, ApiError } from '../lib/api.ts';
@@ -59,7 +61,7 @@ export function AuthScreen({ lang, onAuthenticated }: Props) {
   useEffect(() => {
     const onMessage = async (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
-      if (popupRef.current && event.source !== popupRef.current) return;
+      if (!popupRef.current || event.source !== popupRef.current) return;
       const data = event.data as
         | { type?: string; code?: string; accessToken?: string; error?: string }
         | null;
@@ -214,14 +216,14 @@ export function AuthScreen({ lang, onAuthenticated }: Props) {
         <section className="flex flex-col justify-between rounded-2xl bg-white p-6 sm:p-8 shadow-sm border border-slate-200 lg:col-span-5">
           <div>
             <h2 className="font-display text-2xl font-bold text-slate-900">
-              {copy.enterPhoneTitle}
+              {hosted ? (lang === 'hi' ? 'सहायक में लॉगिन करें' : 'Sign in to Sahayak') : copy.enterPhoneTitle}
             </h2>
 
             {/* Segmented Role Tabs */}
             <div
               role="tablist"
               aria-label="Account role"
-              className="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1"
+              className={`mt-5 grid ${hosted ? 'grid-cols-2' : 'grid-cols-3'} gap-1 rounded-xl bg-slate-100 p-1`}
             >
               {(
                 [
@@ -229,7 +231,7 @@ export function AuthScreen({ lang, onAuthenticated }: Props) {
                   { id: 'mechanic', label: copy.roleMechanic, Icon: Wrench },
                   { id: 'admin', label: copy.roleAdmin, Icon: ShieldCheck },
                 ] as const
-              ).map(({ id, label, Icon }) => {
+              ).filter(item => !hosted || item.id !== 'admin').map(({ id, label, Icon }) => {
                 const active = role === id;
                 return (
                   <button
@@ -255,7 +257,7 @@ export function AuthScreen({ lang, onAuthenticated }: Props) {
             </div>
 
             {/* Supabase Google OAuth Button */}
-            <div className="mt-5 space-y-3">
+            {(!hosted || googleEnabled) && <div className="mt-5 space-y-3">
               <button
                 type="button"
                 disabled={googleBusy}
@@ -294,12 +296,13 @@ export function AuthScreen({ lang, onAuthenticated }: Props) {
 
               <div className="flex items-center gap-3 text-xs text-slate-400">
                 <div className="h-px flex-1 bg-slate-200" />
-                <span>{copy.orUsePhoneOtp}</span>
+                <span>{hosted ? (lang === 'hi' ? 'या ईमेल से' : 'or use email') : copy.orUsePhoneOtp}</span>
                 <div className="h-px flex-1 bg-slate-200" />
               </div>
-            </div>
+            </div>}
 
-            {step === 'phone' ? (
+            {hosted && error && <p role="alert">{error}</p>}
+            {hosted ? <HostedAuth lang={lang} role={role} onAuthenticated={onAuthenticated} /> : step === 'phone' ? (
               <form onSubmit={(e) => void handleRequestOtp(e)} className="mt-4 space-y-4">
                 <div>
                   <label
@@ -434,7 +437,7 @@ export function AuthScreen({ lang, onAuthenticated }: Props) {
           </div>
 
           {/* Seeded quick-fill phone selector (uses real OTP endpoints) */}
-          <div className="mt-8 border-t border-slate-200 pt-5">
+          {!hosted && <div className="mt-8 border-t border-slate-200 pt-5">
             <p className="text-xs font-semibold text-slate-700">{copy.quickDemoHeading}</p>
             <p className="mt-0.5 text-xs text-slate-500">{copy.quickDemoSub}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -460,7 +463,7 @@ export function AuthScreen({ lang, onAuthenticated }: Props) {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
         </section>
       </div>
     </main>

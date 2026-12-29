@@ -49,7 +49,7 @@ const MAX_OTP_PER_IP_WINDOW = 25;
 const SEEDED_ADMIN_PHONES = new Set<string>(['+919999000001']);
 
 function getConfiguredAdminPhones(): Set<string> {
-  const combined = new Set<string>(SEEDED_ADMIN_PHONES);
+  const combined = new Set<string>(process.env.NODE_ENV === 'production' || process.env.VERCEL ? [] : SEEDED_ADMIN_PHONES);
   const envRaw = process.env.ADMIN_PHONES ?? '';
   for (const part of envRaw.split(',')) {
     const trimmed = part.trim();
@@ -90,7 +90,7 @@ class SahayakStore {
   private ipRequests = new Map<string, number[]>();
 
   constructor() {
-    this.seedInitialData();
+    if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) this.seedInitialData();
   }
 
   private seedInitialData(): void {

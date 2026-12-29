@@ -86,7 +86,7 @@ class JobsStore {
   private notifications = new Map<string, AppNotification[]>();
 
   constructor() {
-    this.seedInitialJobs();
+    if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) this.seedInitialJobs();
   }
 
   private seedInitialJobs(): void {

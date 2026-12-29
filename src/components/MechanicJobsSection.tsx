@@ -63,7 +63,12 @@ export function MechanicJobsSection({ lang, user, mode }: Props) {
 
   useEffect(() => {
     const socket = getRealtimeSocket();
-    if (!socket) return;
+    if (!socket) {
+      const timer = window.setInterval(() => {
+        if (document.visibilityState === 'visible' && navigator.onLine) void loadJobs();
+      }, 12000);
+      return () => window.clearInterval(timer);
+    }
     const refresh = () => void loadJobs();
     socket.on('job:offer', refresh);
     socket.on('job:updated', (job: ServiceJob) => {

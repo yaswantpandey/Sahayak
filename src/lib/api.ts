@@ -97,6 +97,9 @@ export const api = {
     return apiRequest<{
       supabaseConfigured: boolean;
       googleAuthEnabled: boolean;
+      emailEnabled?: boolean;
+      supabaseUrl?: string;
+      publishableKey?: string;
       hasServiceRole: boolean;
       callbackUrl: string;
     }>('/api/v1/auth/config');

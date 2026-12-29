@@ -149,7 +149,12 @@ export function DriverView({
   // Real-time Socket.IO subscription
   useEffect(() => {
     const socket = getRealtimeSocket();
-    if (!socket) return;
+    if (!socket) {
+      const timer = window.setInterval(() => {
+        if (document.visibilityState === 'visible' && navigator.onLine) void loadJobs();
+      }, 12000);
+      return () => window.clearInterval(timer);
+    }
 
     const onJobUpdated = (updated: ServiceJob) => {
       if (updated.driverId !== user.id) return;

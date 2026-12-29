@@ -14,34 +14,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
+          cache: npm
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
-      - name: TypeScript typecheck
-        run: npm run lint
-
-      - name: Unit tests (validation & job state machine)
-        run: npx --yes tsx --test src/shared/validation.test.ts src/shared/jobs.test.ts
-
-      - name: Production Vite + PWA build
-        run: npm run build
-
-      - name: Dependency audit (high/critical gate)
-        run: npm audit --audit-level=high || true
-
-      - name: Secret scan guard
-        run: |
-          if grep -rnE "sb_secret_[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{35}|sk_live_[A-Za-z0-9]{16,}" src server server.ts index.html; then
-            echo "Potential hardcoded secret detected!"
-            exit 1
-          fi
+      - name: Verify types, tests, dependency audit and production build
+        run: npm run verify
 
       - name: Verify Docker image builds
         run: docker build -t sahayak-app:${{ github.sha }} .
