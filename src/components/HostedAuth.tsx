@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { getHostedSupabaseClient } from '../lib/hostedSupabase.ts';
 import { api } from '../lib/api.ts';
 import type { AuthSessionPayload, Language, UserRole } from '../shared/types.ts';
 
@@ -15,12 +16,7 @@ export function HostedAuth({ lang, role, onAuthenticated }: {
     setBusy(true);
     setMessage('');
     try {
-      const cfg = await api.getAuthConfig();
-      if (!cfg.emailEnabled || !cfg.supabaseUrl || !cfg.publishableKey) throw Error();
-      const { createClient } = await import('@supabase/supabase-js');
-      const client = createClient(cfg.supabaseUrl, cfg.publishableKey, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-      });
+      const client = await getHostedSupabaseClient();
       const credentials = { email: String(data.get('email')).trim(), password: String(data.get('password')) };
       const result = signup
         ? await client.auth.signUp({ ...credentials, options: { emailRedirectTo: window.location.origin + '/auth/callback' } })
@@ -34,7 +30,12 @@ export function HostedAuth({ lang, role, onAuthenticated }: {
         setSignup(false);
         return;
       }
-      onAuthenticated(await api.exchangeSupabaseGoogle({ accessToken: result.data.session.access_token, role, lang }));
+      try {
+        onAuthenticated(await api.exchangeSupabaseGoogle({ accessToken: result.data.session.access_token, role, lang }));
+      } catch (error) {
+        await client.auth.signOut({ scope: 'local' });
+        throw error;
+      }
     } catch {
       setMessage(hi ? 'लॉगिन पूरा नहीं हुआ। फिर प्रयास करें।' : 'Sign-in is unavailable. Please try again.');
     } finally {
