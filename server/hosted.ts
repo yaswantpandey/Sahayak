@@ -42,8 +42,8 @@ export function hostedApi() {
   router.get('/ready', handler(async (_, res) => {
     const providers = await capabilities();
     const { url, key } = settings();
-    const db = await fetch(url + '/rest/v1/', { headers: { apikey: key }, signal: AbortSignal.timeout(6000) });
-    if (!db.ok || !(providers.email || providers.google)) throw Error('Not ready');
+    const db = await fetch(url + '/rest/v1/rpc/sahayak_ready', { headers: { apikey: key }, signal: AbortSignal.timeout(6000) });
+    if (!db.ok || (await db.json()) !== true || !(providers.email || providers.google)) throw Error('Not ready');
     return res.json({ status: 'ready', mode: 'profiles', dispatchEnabled: false,
       integrations: { supabaseConfigured: true, ...providers } });
   }));

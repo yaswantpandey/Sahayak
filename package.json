@@ -45,5 +45,10 @@
   },
   "engines": {
     "node": "24.x"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "15.0.19"
+    }
   }
 }

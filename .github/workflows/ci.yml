@@ -26,6 +26,8 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Verify types, tests, dependency audit and production build
+        env:
+          VERCEL: "1"
         run: npm run verify
 
       - name: Verify Docker image builds
