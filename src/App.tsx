@@ -35,6 +35,9 @@ export default function App() {
   const [hostedPath, setHostedPath] = useState(() =>
     typeof window === 'undefined' ? '/' : window.location.pathname
   );
+  const [returnTo, setReturnTo] = useState<HostedProtectedPath>(() =>
+    typeof window === 'undefined' ? '/dashboard' : safeHostedReturnPath(window.location.pathname)
+  );
   const [driverTab, setDriverTab] = useState<'home' | 'history' | 'profile'>('home');
   const [mechanicTab, setMechanicTab] = useState<'dashboard' | 'earnings' | 'profile'>('dashboard');
   const [adminTab, setAdminTab] = useState<'kyc' | 'dispatch' | 'disputes' | 'audit'>('kyc');
@@ -98,6 +101,13 @@ export default function App() {
     };
   }, [hosted]);
 
+  useEffect(() => {
+    if (!hosted || checkingAuth || session || !isHostedProtectedPath(hostedPath)) return;
+    setReturnTo(hostedPath);
+    window.history.replaceState({}, '', '/login');
+    setHostedPath('/login');
+  }, [hosted, checkingAuth, session, hostedPath]);
+
   const navigateHosted = (path: HostedProtectedPath | '/login') => {
     if (!hosted) return;
     if (window.location.pathname !== path) window.history.pushState({}, '', path);
@@ -127,9 +137,9 @@ export default function App() {
     setDriverTab('home');
     setMechanicTab('dashboard');
     setAdminTab('kyc');
-    if (hosted) navigateHosted(safeHostedReturnPath(
-      window.location.pathname === '/login' ? null : window.location.pathname
-    ));
+    if (hosted) navigateHosted(
+      window.location.pathname === '/login' ? returnTo : safeHostedReturnPath(window.location.pathname)
+    );
   };
 
   const handleSignOut = () => {
