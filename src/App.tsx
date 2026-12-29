@@ -23,10 +23,18 @@ import { MechanicView } from './components/MechanicView.tsx';
 import { AdminView } from './components/AdminView.tsx';
 import { ShareTrackView } from './components/ShareTrackView.tsx';
 import { PWAInstallButton } from './components/PWAInstallButton.tsx';
+import { HostedAccount } from './components/HostedAccount.tsx';
+import { getHostedSupabaseClient, signOutHosted } from './lib/hostedSupabase.ts';
+import { isHostedProtectedPath, safeHostedReturnPath, type HostedProtectedPath } from './lib/hostedRoutes.ts';
 
 export default function App() {
   const [lang, setLang] = useState<Language>('en');
   const [session, setSession] = useState<AuthSessionPayload | null>(null);
+  const hosted = import.meta.env.VITE_HOSTED === 'true';
+  const [checkingAuth, setCheckingAuth] = useState(hosted);
+  const [hostedPath, setHostedPath] = useState(() =>
+    typeof window === 'undefined' ? '/' : window.location.pathname
+  );
   const [driverTab, setDriverTab] = useState<'home' | 'history' | 'profile'>('home');
   const [mechanicTab, setMechanicTab] = useState<'dashboard' | 'earnings' | 'profile'>('dashboard');
   const [adminTab, setAdminTab] = useState<'kyc' | 'dispatch' | 'disputes' | 'audit'>('kyc');
@@ -36,6 +44,65 @@ export default function App() {
   });
 
   const copy = t(lang);
+
+  useEffect(() => {
+    if (!hosted) return;
+    let alive = true;
+    let subscription: { unsubscribe: () => void } | null = null;
+
+    const restore = async () => {
+      try {
+        const client = await getHostedSupabaseClient();
+        if (!alive) return;
+        subscription = client.auth.onAuthStateChange((event, next) => {
+          if (!alive) return;
+          if (event === 'TOKEN_REFRESHED' && next?.access_token) {
+            setAuthToken(next.access_token);
+            setSession(prev => prev ? ({
+              ...prev, token: next.access_token,
+              expiresAt: new Date((next.expires_at ?? 0) * 1000).toISOString(),
+            }) : prev);
+          }
+          if (event === 'SIGNED_OUT') {
+            setAuthToken(null);
+            setSession(null);
+          }
+        }).data.subscription;
+        const { data, error } = await client.auth.getSession();
+        if (!alive || error || !data.session?.access_token) return;
+        const token = data.session.access_token;
+        setAuthToken(token);
+        const hydrated = await api.getMe(); // Hosted backend verifies the JWT and RLS owner.
+        if (!alive) return;
+        setLang(hydrated.user.lang);
+        setSession({
+          ...hydrated, token,
+          expiresAt: new Date((data.session.expires_at ?? 0) * 1000).toISOString(),
+        });
+      } catch {
+        if (alive) {
+          setAuthToken(null);
+          setSession(null);
+        }
+      } finally {
+        if (alive) setCheckingAuth(false);
+      }
+    };
+    void restore();
+    const pop = () => setHostedPath(window.location.pathname);
+    window.addEventListener('popstate', pop);
+    return () => {
+      alive = false;
+      subscription?.unsubscribe();
+      window.removeEventListener('popstate', pop);
+    };
+  }, [hosted]);
+
+  const navigateHosted = (path: HostedProtectedPath | '/login') => {
+    if (!hosted) return;
+    if (window.location.pathname !== path) window.history.pushState({}, '', path);
+    setHostedPath(path);
+  };
 
   useEffect(() => {
     if (session) {
@@ -60,16 +127,25 @@ export default function App() {
     setDriverTab('home');
     setMechanicTab('dashboard');
     setAdminTab('kyc');
+    if (hosted) navigateHosted(safeHostedReturnPath(
+      window.location.pathname === '/login' ? null : window.location.pathname
+    ));
   };
 
   const handleSignOut = () => {
-    void api.logout().catch(() => {});
+    if (hosted) {
+      void signOutHosted().catch(() => {
+        // Clear the local account view even when the network is unavailable.
+      });
+      navigateHosted('/login');
+    } else {
+      void api.logout().catch(() => {});
+    }
     disconnectRealtimeSocket();
     setAuthToken(null);
     setSession(null);
   };
 
-  const hosted = import.meta.env.VITE_HOSTED === 'true';
   if (shareToken && !hosted) {
     return (
       <div className="min-h-screen flex flex-col bg-[#F4F5F7] text-[#0F172A]">
@@ -101,34 +177,24 @@ export default function App() {
         {lang === 'hi' ? 'अभी केवल प्रोफ़ाइल सेवा उपलब्ध है। इस साइट से सड़क सहायता नहीं भेजी जा सकती।' :
           'Profile registration only. Live roadside dispatch is unavailable.'}
       </p>}
-      {!session ? (
+      {hosted && checkingAuth ? (
+        <main className="mx-auto w-full max-w-3xl flex-1 p-6" role="status">
+          {lang === 'hi' ? 'आपके खाते की जाँच की जा रही है…' : 'Checking your session…'}
+        </main>
+      ) : !session ? (
         <div className="flex-1">
           <AuthScreen lang={lang} onAuthenticated={handleAuthenticated} />
         </div>
       ) : hosted ? (
-        <main className="mx-auto w-full max-w-xl space-y-4 p-6">
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
-            <h1 className="font-display text-xl font-bold">{session.user.name}</h1>
-            <p>{session.user.email} · {session.user.role === 'driver' ? copy.roleDriver : copy.roleMechanic}</p>
-            <form className="space-y-3" onSubmit={async event => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              const status = form.querySelector('output')!;
-              try {
-                const profile = await api.updateMe({ name: String(new FormData(form).get('name')) });
-                setSession(prev => prev && ({ ...prev, ...profile }));
-                status.value = lang === 'hi' ? 'सहेजा गया' : 'Profile saved';
-              } catch { status.value = lang === 'hi' ? 'फिर प्रयास करें' : 'Could not save. Please sign in again.'; }
-            }}>
-              <label className="block">{lang === 'hi' ? 'नाम' : 'Display name'}
-                <input className="mt-2 w-full rounded-lg border p-3" required name="name" minLength={2} maxLength={80} defaultValue={session.user.name} />
-              </label>
-              <button className="rounded-lg bg-slate-900 px-5 py-2 text-white">{lang === 'hi' ? 'सहेजें' : 'Save'}</button>
-              <output className="ml-3 text-sm" />
-            </form>
-            <button className="text-sm underline" onClick={handleSignOut}>{lang === 'hi' ? 'लॉग आउट' : 'Sign out'}</button>
-          </section>
-        </main>
+        <HostedAccount
+          page={isHostedProtectedPath(hostedPath) ? hostedPath : '/dashboard'}
+          session={session}
+          lang={lang}
+          onNavigate={navigateHosted}
+          onUpdated={(account) => setSession(prev => prev ? { ...prev, ...account } : null)}
+          onToggleLang={handleToggleLang}
+          onSignOut={handleSignOut}
+        />
       ) : !session.hasRequiredConsents ? (
         <div className="flex-1">
           <ConsentScreen
