@@ -1,0 +1,6 @@
+{
+  "name": "Sahayak — Highway Roadside Assist",
+  "description": "Mobile-first bilingual PWA connecting truck drivers with verified roadside mechanics across Indian highways. Emergency numbers 112 and 1033 always accessible.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
